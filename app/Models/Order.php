@@ -26,6 +26,11 @@ class Order extends Model
         'province',
         'postal_code',
         'notes',
+        'midtrans_transaction_id',
+        'midtrans_snap_token',
+        'midtrans_payment_url',
+        'midtrans_payment_type',
+        'payment_expired_at',
     ];
 
     protected function casts(): array

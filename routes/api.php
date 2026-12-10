@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\MidtransWebhookController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CartController;
@@ -30,6 +32,12 @@ Route::get('/products/{product}/reviews', [
     'productReviews'
 ]);
 
+// Midtrans Webhook - Public endpoint
+Route::post('/midtrans/notification', [
+    MidtransWebhookController::class,
+    'handle'
+]);
+
 // Pengguna yang sudah login
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -51,6 +59,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders', [CheckoutController::class, 'index']);
 
     Route::get('/orders/{order}', [CheckoutController::class, 'show']);
+
+    // Midtrans Payment
+    Route::post('/orders/{order}/payment', [
+        PaymentController::class,
+        'createSnapToken'
+    ]);
 
     // Konsultasi Customer
     Route::post('/consultations', [
