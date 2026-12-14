@@ -13,6 +13,7 @@ class ProductResource extends JsonResource
             'id' => $this->product_id,
             'category_id' => $this->category_id,
             'category' => $this->category?->category,
+            'product_type' => $this->product_type ?: 'package',
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

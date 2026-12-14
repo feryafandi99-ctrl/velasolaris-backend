@@ -231,6 +231,68 @@ class CheckoutController extends Controller
     {
         if (!empty($config['component_slug'])) {
             $slug = (string) $config['component_slug'];
+            $noteText = trim((string) ($config['note'] ?? ''));
+
+            $sqlComponent = Product::where('slug', $slug)
+                ->where('product_type', 'component')
+                ->lockForUpdate()
+                ->first();
+
+            if ($sqlComponent) {
+                if ($sqlComponent->stock < $orderQty) {
+                    throw ValidationException::withMessages([
+                        'stock' => 'Stok komponen ' . $sqlComponent->name . ' tidak mencukupi.',
+                    ]);
+                }
+
+                $specs = $sqlComponent->specifications ?? [];
+                $variantsList = is_array($specs['variants'] ?? null)
+                    ? $specs['variants']
+                    : [];
+                $variantKey = (string) (
+                    $config['variant_key']
+                    ?? ($specs['default_variant_key'] ?? '')
+                );
+
+                $chosenVariant = null;
+                foreach ($variantsList as $candidate) {
+                    if (($candidate['key'] ?? '') === $variantKey) {
+                        $chosenVariant = $candidate;
+                        break;
+                    }
+                }
+
+                if (!$chosenVariant && count($variantsList) > 0) {
+                    throw ValidationException::withMessages([
+                        'custom_items' => 'Varian komponen tidak valid.',
+                    ]);
+                }
+
+                $price = $chosenVariant
+                    ? (float) ($chosenVariant['price'] ?? $sqlComponent->price)
+                    : (float) $sqlComponent->price;
+                $displayName = (string) ($specs['short_name'] ?? $sqlComponent->name);
+                $variantLabel = (string) ($chosenVariant['label'] ?? '');
+
+                $productName = $variantLabel !== ''
+                    ? "{$displayName} ({$variantLabel})"
+                    : $displayName;
+                if ($noteText !== '') {
+                    $productName .= " — {$noteText}";
+                }
+
+                return [
+                    [
+                        'product_id' => $sqlComponent->product_id,
+                        'product_name' => $productName,
+                        'price' => $price,
+                        'quantity' => $orderQty,
+                        'subtotal' => $price * $orderQty,
+                        'decrement_stock' => true,
+                    ],
+                ];
+            }
+
             $catalogEntry = self::CATALOG_COMPONENTS[$slug] ?? null;
             if (!$catalogEntry) {
                 throw ValidationException::withMessages([
@@ -247,7 +309,6 @@ class CheckoutController extends Controller
             }
 
             $price = (float) $variant['price'];
-            $noteText = trim((string) ($config['note'] ?? ''));
             $productName = "{$catalogEntry['name']} ({$variant['label']})"
                 . ($noteText !== '' ? " — {$noteText}" : '');
 
@@ -380,6 +441,12 @@ class CheckoutController extends Controller
     // Customer melakukan checkout
     public function checkout(Request $request)
     {
+        if ($request->user()?->role === 'admin') {
+            return response()->json([
+                'message' => 'Akun Admin hanya dapat melihat produk dan mengelola pesanan, tidak dapat melakukan pembelian.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'customer_name' => 'required|string|max:150',
             'phone' => 'required|string|max:30',
@@ -388,6 +455,7 @@ class CheckoutController extends Controller
             'province' => 'required|string|max:100',
             'postal_code' => 'required|string|max:20',
             'payment_method' => 'nullable|string|max:50',
+            'shipping_courier' => 'nullable|in:jne_reg,jnt_exp,sicepat_kargo,velasolaris_cargo,pickup_store',
             'notes' => 'nullable|string',
             'direct_checkout' => 'nullable|boolean',
             'base_product_id' => 'nullable|integer|exists:products,product_id',
@@ -500,8 +568,22 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            // Biaya pengiriman sementara 0 untuk pengujian
-            $shippingCost = 0;
+            $productIds = array_values(array_filter(array_column($orderItemsData, 'product_id')));
+            $hasPackage = !empty($productIds) && Product::whereIn('product_id', $productIds)
+                ->where('product_type', 'package')
+                ->exists();
+
+            $courier = $validated['shipping_courier']
+                ?? ($hasPackage ? 'velasolaris_cargo' : 'jne_reg');
+
+            $shippingCost = match ($courier) {
+                'jne_reg' => 25000,
+                'jnt_exp' => 28000,
+                'sicepat_kargo' => 22000,
+                'velasolaris_cargo' => $hasPackage ? 0 : 45000,
+                'pickup_store' => 0,
+                default => 0,
+            };
             $total = $subtotal + $shippingCost;
 
             // Buat nomor pesanan
@@ -520,6 +602,7 @@ class CheckoutController extends Controller
                 'status' => 'pending',
                 'payment_status' => 'unpaid',
                 'payment_method' => $validated['payment_method'] ?? null,
+                'shipping_courier' => $courier,
                 'customer_name' => $validated['customer_name'],
                 'phone' => $validated['phone'],
                 'address' => $validated['address'],
@@ -561,7 +644,7 @@ class CheckoutController extends Controller
             return $order;
         });
 
-        $order->load('items');
+        $order->load('items.product:product_id,product_type,slug,img');
 
         return response()->json([
             'message' => 'Checkout berhasil. Pesanan berhasil dibuat.',
@@ -573,9 +656,9 @@ class CheckoutController extends Controller
     public function index(Request $request)
     {
         $orders = Order::where('user_id', $request->user()->id)
-            ->with('items')
+            ->with('items.product:product_id,product_type,slug,img')
             ->latest('created_at')
-            ->paginate(10);
+            ->paginate(50);
 
         return response()->json([
             'message' => 'Daftar pesanan berhasil diambil.',
@@ -588,7 +671,7 @@ class CheckoutController extends Controller
     {
         $order = Order::where('user_id', $request->user()->id)
             ->where('order_id', $order)
-            ->with('items')
+            ->with('items.product:product_id,product_type,slug,img')
             ->firstOrFail();
 
         return response()->json([

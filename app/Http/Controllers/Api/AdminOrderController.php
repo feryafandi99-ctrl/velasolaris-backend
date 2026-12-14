@@ -17,10 +17,10 @@ class AdminOrderController extends Controller
     {
         $orders = Order::with([
             'user:id,name,email',
-            'items',
+            'items.product:product_id,product_type,slug,img',
         ])
         ->latest('created_at')
-        ->paginate(10);
+        ->paginate(100);
 
         return response()->json([
             'message' => 'Daftar pesanan berhasil diambil.',
@@ -33,7 +33,7 @@ class AdminOrderController extends Controller
     {
         $order = Order::with([
             'user:id,name,email',
-            'items',
+            'items.product:product_id,product_type,slug,img',
         ])
         ->where('order_id', $order)
         ->firstOrFail();
@@ -108,7 +108,10 @@ class AdminOrderController extends Controller
             return $orderData;
         });
 
-        $updatedOrder->load('items');
+        $updatedOrder->load([
+            'user:id,name,email',
+            'items.product:product_id,product_type,slug,img',
+        ]);
 
         return response()->json([
             'message' => 'Status pesanan berhasil diperbarui.',
@@ -141,6 +144,11 @@ class AdminOrderController extends Controller
 
             return $orderData;
         });
+
+        $updatedOrder->load([
+            'user:id,name,email',
+            'items.product:product_id,product_type,slug,img',
+        ]);
 
         return response()->json([
             'message' => 'Status pembayaran berhasil diperbarui.',

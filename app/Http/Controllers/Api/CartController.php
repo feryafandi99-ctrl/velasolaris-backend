@@ -11,9 +11,24 @@ use Illuminate\Support\Facades\DB;
 
 class CartController extends Controller
 {
+    private function rejectIfAdmin(Request $request)
+    {
+        if ($request->user()?->role === 'admin') {
+            return response()->json([
+                'message' => 'Akun Admin hanya dapat melihat katalog, tidak dapat menggunakan keranjang.',
+            ], 403);
+        }
+
+        return null;
+    }
+
     // Melihat keranjang Customer
     public function index(Request $request)
     {
+        if ($blocked = $this->rejectIfAdmin($request)) {
+            return $blocked;
+        }
+
         $cart = Cart::firstOrCreate([
             'user_id' => $request->user()->id,
             'status' => 'active',
@@ -35,6 +50,10 @@ class CartController extends Controller
     // Menambahkan produk ke keranjang
     public function store(Request $request)
     {
+        if ($blocked = $this->rejectIfAdmin($request)) {
+            return $blocked;
+        }
+
         $validated = $request->validate([
             'product_id' => 'required|exists:products,product_id',
             'quantity' => 'required|integer|min:1',
@@ -92,6 +111,10 @@ class CartController extends Controller
     // Mengubah jumlah produk dalam keranjang
     public function update(Request $request, CartItem $cartItem)
     {
+        if ($blocked = $this->rejectIfAdmin($request)) {
+            return $blocked;
+        }
+
         $validated = $request->validate([
             'quantity' => 'required|integer|min:1',
         ]);
@@ -126,6 +149,10 @@ class CartController extends Controller
     // Menghapus produk dari keranjang
     public function destroy(Request $request, CartItem $cartItem)
     {
+        if ($blocked = $this->rejectIfAdmin($request)) {
+            return $blocked;
+        }
+
         if ($cartItem->cart->user_id !== $request->user()->id) {
             return response()->json([
                 'message' => 'Kamu tidak memiliki akses ke keranjang ini.',

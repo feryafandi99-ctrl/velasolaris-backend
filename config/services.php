@@ -10,6 +10,10 @@ return [
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

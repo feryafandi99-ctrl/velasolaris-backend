@@ -111,12 +111,22 @@ class ProductSeeder extends Seeder
         ];
 
         foreach ($products as $product) {
-            Product::updateOrCreate(
-                ['slug' => $product['slug']],
-                array_merge($product, [
+            $existing = Product::where('slug', $product['slug'])->first();
+
+            if ($existing) {
+                $existing->update([
                     'category_id' => $category->category_id,
-                ])
-            );
+                    'product_type' => 'package',
+                    'specifications' => $product['specifications'],
+                    'energy_per_day' => $product['energy_per_day'],
+                    'estimated_savings_month' => $product['estimated_savings_month'],
+                ]);
+            } else {
+                Product::create(array_merge($product, [
+                    'category_id' => $category->category_id,
+                    'product_type' => 'package',
+                ]));
+            }
         }
     }
 }

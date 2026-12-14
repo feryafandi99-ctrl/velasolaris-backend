@@ -17,8 +17,10 @@ use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\AdminReviewController;
 
 // Authentication
+Route::post('/register/send-otp', [AuthController::class, 'sendRegisterOtp']);
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/auth/google', [AuthController::class, 'googleAuth']);
 
 // Public: melihat produk dan kategori
 Route::get('/products', [ProductController::class, 'index']);
@@ -41,6 +43,7 @@ Route::post('/midtrans/notification', [
 // Pengguna yang sudah login
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/profile', [AuthController::class, 'updateProfile']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
@@ -64,6 +67,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{order}/payment', [
         PaymentController::class,
         'createSnapToken'
+    ]);
+
+    Route::post('/orders/{order}/payment/sync', [
+        PaymentController::class,
+        'syncStatus'
     ]);
 
     // Konsultasi Customer

@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+vendor
+public/build
+public/hot
+public/storage
+storage/*.key
+storage/logs/*
+tests
+.phpunit.cache
